@@ -1,0 +1,103 @@
+/**
+ * @fileoverview Firestore Security Rules for the Smart IT Helpdesk Assistant.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model, ensuring that users can only
+ * access their own data. This is achieved through path-based authorization.
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores user profiles, accessible only by the user themselves.
+ * - /users/{userId}/supportTickets/{supportTicketId}: Stores support tickets, accessible only by the user who created them.
+ * - /users/{userId}/chatMessages/{chatMessageId}: Stores chat messages, accessible only by the user and authorized support staff.
+ *
+ * Key Security Decisions:
+ * - User listing is disallowed to protect user privacy.
+ * - All data is nested under /users/{userId} to simplify ownership checks and improve performance.
+ * - The rules prioritize authorization independence, avoiding `get()` calls in security rules.
+ *
+ * Denormalization for Authorization:
+ * Not required in this setup as authorization is handled effectively through path-based ownership.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Defines access control for user profiles. Only the user can read and write their own profile.
+     * @path /users/{userId}
+     * @allow (create) User 'user_abc' can create their profile with matching ID.
+     * @allow (get, update, delete) User 'user_abc' can read, update, and delete their own profile.
+     * @deny (create) User 'user_xyz' cannot create a profile with ID 'user_abc'.
+     * @deny (get, update, delete) User 'user_xyz' cannot read, update, or delete the profile of user 'user_abc'.
+     * @principle Enforces document ownership for writes and reads.
+     */
+    match /users/{userId} {
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+          return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if false; // User listing is not permitted.
+
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Defines access control for support tickets. Only the user who created the ticket can manage it.
+     * @path /users/{userId}/supportTickets/{supportTicketId}
+     * @allow (create) User 'user_abc' can create a support ticket under their profile.
+     * @allow (get, update, delete) User 'user_abc' can read, update, and delete their own support ticket.
+     * @deny (create) User 'user_xyz' cannot create a support ticket under the profile of user 'user_abc'.
+     * @deny (get, update, delete) User 'user_xyz' cannot read, update, or delete a support ticket belonging to user 'user_abc'.
+     * @principle Enforces document ownership for support tickets within a user's profile.
+     */
+    match /users/{userId}/supportTickets/{supportTicketId} {
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+       function isExistingOwner(userId) {
+          return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Defines access control for chat messages. Only the user can read and write their own messages.
+     * @path /users/{userId}/chatMessages/{chatMessageId}
+     * @allow (create) User 'user_abc' can create a chat message under their profile.
+     * @allow (get, update, delete) User 'user_abc' can read, update, and delete their own chat message.
+     * @deny (create) User 'user_xyz' cannot create a chat message under the profile of user 'user_abc'.
+     * @deny (get, update, delete) User 'user_xyz' cannot read, update, or delete a chat message belonging to user 'user_abc'.
+     * @principle Enforces document ownership for chat messages within a user's profile.
+     */
+    match /users/{userId}/chatMessages/{chatMessageId} {
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+          return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the Smart IT Helpdesk Assistant.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "username": {
+          "type": "string",
+          "description": "The user's username for login."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "registrationDate": {
+          "type": "string",
+          "description": "The date and time the user registered.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "email",
+        "registrationDate"
+      ]
+    },
+    "SupportTicket": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "SupportTicket",
+      "type": "object",
+      "description": "Represents a support ticket created by a user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the SupportTicket entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N SupportTicket)"
+        },
+        "creationDate": {
+          "type": "string",
+          "description": "The date and time the ticket was created.",
+          "format": "date-time"
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the issue."
+        },
+        "urgency": {
+          "type": "string",
+          "description": "The urgency level of the ticket (e.g., High, Medium, Low)."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the ticket (e.g., Open, In Progress, Resolved, Closed)."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "creationDate",
+        "description",
+        "urgency",
+        "status"
+      ]
+    },
+    "ChatMessage": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ChatMessage",
+      "type": "object",
+      "description": "Represents a message within a chat conversation.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ChatMessage entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N ChatMessage) The user who sent the message."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The date and time the message was sent.",
+          "format": "date-time"
+        },
+        "text": {
+          "type": "string",
+          "description": "The text content of the message."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "timestamp",
+        "text"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user data. Path-based ownership ensures only the user can access their own data.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/supportTickets/{supportTicketId}",
+        "definition": {
+          "entityName": "SupportTicket",
+          "schema": {
+            "$ref": "#/backend/entities/SupportTicket"
+          },
+          "description": "Stores support tickets created by users. Path-based ownership ensures only the user can access their own tickets.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "supportTicketId",
+              "description": "The unique identifier for the support ticket."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/chatMessages/{chatMessageId}",
+        "definition": {
+          "entityName": "ChatMessage",
+          "schema": {
+            "$ref": "#/backend/entities/ChatMessage"
+          },
+          "description": "Stores chat messages for each user. Path-based ownership ensures only the user and authorized support staff (via separate role management, not detailed here) can access the messages.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "chatMessageId",
+              "description": "The unique identifier for the chat message."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "This Firestore data structure is designed for the Smart IT Helpdesk Assistant. User data is stored in the `/users/{userId}` collection, ensuring path-based ownership for private user data, simplifying security rules. Support tickets are stored in a subcollection `/users/{userId}/supportTickets/{supportTicketId}`, which provides a clear hierarchical structure for user-owned tickets, enabling efficient and secure data access. Chat messages are stored in a subcollection `/users/{userId}/chatMessages/{chatMessageId}`, maintaining the user-centric hierarchy for managing conversations. This design prioritizes authorization independence by avoiding `get()` calls in security rules. It supports QAPs (Rules Are Not Filters) by segregating user-specific data, which facilitates secure `list` operations based on user ownership. Denormalization isn't required in this setup as authorization is handled effectively through path-based ownership."
+  }
+}
